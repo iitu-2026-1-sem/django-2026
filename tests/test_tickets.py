@@ -35,3 +35,74 @@ def test_agent_sees_all(client, employee, agent, category):
     client.force_login(agent)
     r = client.get(reverse("tickets:list"))
     assert r.context["object_list"].count() == 2
+
+
+@pytest.mark.django_db
+def test_search_by_title(client, employee, category):
+    ticket = Ticket.objects.create(
+        title="Не работает компьютер",
+        description="Проблема с монитором",
+        category=category,
+        author=employee,
+    )
+    client.force_login(employee)
+
+    response = client.get(reverse("tickets:list"), {"q": "компьютер"})
+
+    assert list(response.context["object_list"]) == [ticket]
+
+
+@pytest.mark.django_db
+def test_search_by_description(client, employee, category):
+    ticket = Ticket.objects.create(
+        title="Проблема",
+        description="Не работает монитор",
+        category=category,
+        author=employee,
+    )
+    client.force_login(employee)
+
+    response = client.get(reverse("tickets:list"), {"q": "монитор"})
+
+    assert list(response.context["object_list"]) == [ticket]
+
+
+@pytest.mark.django_db
+def test_filter_by_category(client, employee, category):
+    from apps.tickets.models import Category
+
+    another_category = Category.objects.create(name="Другая категория")
+
+    ticket = Ticket.objects.create(
+        title="Заявка",
+        description="Описание",
+        category=another_category,
+        author=employee,
+    )
+    client.force_login(employee)
+
+    response = client.get(
+        reverse("tickets:list"),
+        {"category": str(another_category.pk)},
+    )
+
+    assert list(response.context["object_list"]) == [ticket]
+
+
+@pytest.mark.django_db
+def test_filter_by_assignee(client, employee, agent, category):
+    ticket = Ticket.objects.create(
+        title="Заявка исполнителю",
+        description="Описание",
+        category=category,
+        author=employee,
+        assignee=agent,
+    )
+    client.force_login(agent)
+
+    response = client.get(
+        reverse("tickets:list"),
+        {"assignee": str(agent.pk)},
+    )
+
+    assert list(response.context["object_list"]) == [ticket]
